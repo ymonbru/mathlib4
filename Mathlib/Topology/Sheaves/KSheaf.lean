@@ -179,41 +179,20 @@ def bidule : Cone (Functor.uncurry.obj F) where
 
 def biduleIsLimit : IsLimit (bidule F D c) := by sorry
 
-def truc : c.pt ≅ cf.pt := by
+noncomputable def truc : c.pt ≅ cf.pt := by
   have : Functor.uncurry.obj F ≅  CategoryTheory.Prod.swap _ _⋙ Functor.uncurry.obj F.flip := by
     apply eqToIso
     apply CategoryTheory.Functor.ext
     · simp
     · simp
 
-  let c' := bidule F D c
-  let h' : IsLimit c':= biduleIsLimit F D c
+  let h' := biduleIsLimit F D c
+  let hf' := biduleIsLimit F.flip Df cf
 
-  let cf' := bidule F.flip Df cf
-  let hf' : IsLimit cf' := biduleIsLimit F.flip Df cf
-
-  #check (CategoryTheory.Functor.Initial.conesEquiv _ _).symm.functor.obj cf'
-
-  let yeah := IsLimit.conePointsIsoOfNatIso
+  exact IsLimit.conePointsIsoOfNatIso
     h' (IsLimit.ofPreservesConeTerminal
-        (Functor.Initial.conesEquiv (CategoryTheory.Prod.swap J K)
-              (Functor.uncurry.obj F.flip)).symm.functor
+        (Functor.Initial.conesEquiv _ _).symm.functor
         hf') this
-
-  exact yeah
-
-
-
-
-  #check  CategoryTheory.Limits.HasLimit.isoOfNatIso
-  #check CategoryTheory.Functor.Initial.limitIso
-  #check CategoryTheory.Prod.swap
-  #check coneOfConeUncurryIsLimit
-  #check Limits.limitUncurryIsoLimitCompLim
-  #check CategoryTheory.Limits.limitFlipCompLimIsoLimitCompLim
-
-
-  sorry
 
 
 
