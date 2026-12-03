@@ -89,14 +89,13 @@ def DiagramOfCones.conePoints (D : DiagramOfCones F) : J ⥤ C where
   map_id j := D.id j
   map_comp f g := D.comp f g
 
-set_option backward.isDefEq.respectTransparency false in
 /-- Given a diagram `D` of limit cones over the `F.obj j`, and a cone over `uncurry.obj F`,
 we can construct a cone over the diagram consisting of the cone points from `D`.
 -/
 @[to_dual (attr := simps)
 /-- Given a diagram `D` of colimit cocones over the `F.obj j`, and a cocone over `uncurry.obj F`,
 we can construct a cocone over the diagram consisting of the cocone points from `D`.
--/]
+-/, implicit_reducible]
 def coneOfConeUncurry {D : DiagramOfCones F} (Q : ∀ j, IsLimit (D.obj j))
     (c : Cone (uncurry.obj F)) : Cone D.conePoints where
   pt := c.pt
@@ -117,14 +116,14 @@ def coneOfConeUncurry {D : DiagramOfCones F} (Q : ∀ j, IsLimit (D.obj j))
             simpa [(uncurry_obj_map), -uncurry_obj_map]
               using @NatTrans.naturality _ _ _ _ _ _ c.π (j, k) (j', k) (f, 𝟙 k)) }
 
-set_option backward.defeqAttrib.useBackward true in
 /-- Given a diagram `D` of limit cones over the `curry.obj G j`, and a cone over `G`,
 we can construct a cone over the diagram consisting of the cone points from `D`.
 -/
 @[to_dual (attr := simps)
 /-- Given a diagram `D` of colimit cocones under the `curry.obj G j`, and a cocone under `G`,
 we can construct a cocone under the diagram consisting of the cocone points from `D`.
--/]
+-/,
+implicit_reducible]
 def coneOfConeCurry {D : DiagramOfCones (curry.obj G)} (Q : ∀ j, IsLimit (D.obj j))
     (c : Cone G) : Cone D.conePoints where
   pt := c.pt
@@ -134,8 +133,6 @@ def coneOfConeCurry {D : DiagramOfCones (curry.obj G)} (Q : ∀ j, IsLimit (D.ob
           π := { app k := c.π.app (j, k) } }
       naturality {_ j'} _ := (Q j').hom_ext (by simp) }
 
-set_option backward.defeqAttrib.useBackward true in
-set_option backward.isDefEq.respectTransparency false in
 /-- `coneOfConeUncurry Q c` is a limit cone when `c` is a limit cone.
 -/
 @[to_dual
