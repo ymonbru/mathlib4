@@ -75,7 +75,7 @@ instance : (KPresheaf.isKSheaf A X).IsClosedUnderIsomorphisms where
 
 variable {J K : Type*} [Category J] [Category K]
 variable {C : Type*} [Category* C]
-variable (F : J ⥤ K ⥤ C) (D : DiagramOfCones F) (Df : DiagramOfCones F.flip)
+variable {F : J ⥤ K ⥤ C} (D : DiagramOfCones F) (Df : DiagramOfCones F.flip)
 
 variable (Q : ∀ j, IsLimit (D.obj j)) (c : Cone D.conePoints) (hc : IsLimit c)
 variable (Qf : ∀ k, IsLimit (Df.obj k)) (cf : Cone Df.conePoints) (hcf : IsLimit cf)
@@ -99,9 +99,8 @@ def bidule : Cone (Functor.uncurry.obj F) where
     simp only [DiagramOfCones.conePoints_obj, DiagramOfCones.conePoints_map, ConeMorphism.w,
       Cone.postcompose_obj_pt, Cone.postcompose_obj_π, NatTrans.comp_app, Functor.const_obj_obj]
 
-def biduleIsLimit : IsLimit (bidule F D c) := by
-  apply IsLimit.ofConeOfConeUncurry Q
-  let x : c ≅ coneOfConeUncurry Q (bidule F D c) := by
+
+def uncurryBiduleEqId : c ≅ coneOfConeUncurry Q (bidule D c) := by
     refine Cone.ext (Iso.refl _)  ?_
     intro j
     let s : Cone (F.obj j) :=
@@ -110,19 +109,57 @@ def biduleIsLimit : IsLimit (bidule F D c) := by
       aesop
     apply  (Q j).uniq (s := s)
     aesop
-  exact hc.ofIsoLimit x
+
+def biduleIsLimit : IsLimit (bidule D c) := by
+  apply IsLimit.ofConeOfConeUncurry Q
+  exact hc.ofIsoLimit (uncurryBiduleEqId _ _ _)
+
 
 noncomputable def truc : c.pt ≅ cf.pt := by
   have : Functor.uncurry.obj F ≅  CategoryTheory.Prod.swap _ _⋙ Functor.uncurry.obj F.flip :=
     eqToIso <| CategoryTheory.Functor.ext (by simp) (by simp)
 
-  let h' := biduleIsLimit F D Q c hc
-  let hf' := biduleIsLimit F.flip Df Qf cf hcf
+  let h' := biduleIsLimit D Q c hc
+  let hf' := biduleIsLimit Df Qf cf hcf
 
   exact IsLimit.conePointsIsoOfNatIso
     h' (IsLimit.ofPreservesConeTerminal
         (Functor.Initial.conesEquiv _ _).symm.functor
         hf') this
+
+variable (Fj : J ⥤ C) (Fk : K ⥤ C) (c : Cone Fj) (cf : Cone Fk) (hcf : IsLimit cf) (isoJ : Fj ≅ D.conePoints) (isoK : Fk ≅ Df.conePoints)
+
+variable (F) in
+def uFIsoUFflip : Functor.uncurry.obj F ≅  CategoryTheory.Prod.swap _ _⋙ Functor.uncurry.obj F.flip :=
+    eqToIso <| CategoryTheory.Functor.ext (by simp) (by simp)
+
+noncomputable def youpi (compat : (Cone.postcompose (uFIsoUFflip F).hom).obj (bidule D ((Cone.postcompose isoJ.hom).obj c)) ≅
+  Cone.whisker (CategoryTheory.Prod.swap J K) (bidule Df ((Cone.postcompose isoK.hom).obj cf))) : IsLimit c := by
+  let c' := (Cone.postcomposeEquivalence isoJ).functor.obj c
+  have iso : c ≅ (Cone.postcomposeEquivalence isoJ).inverse.obj c' := by
+    refine Cone.ext (Iso.refl _) ?_
+    intro j
+    simp [c']
+  suffices IsLimit c' by
+    apply IsLimit.ofIsoLimit _ iso.symm
+    apply IsLimit.ofPreservesConeTerminal _ this
+
+  suffices IsLimit (bidule D c') by
+    apply IsLimit.ofIsoLimit _ (uncurryBiduleEqId _ Q _).symm
+    apply coneOfConeUncurryIsLimit _ this
+
+  apply (IsLimit.equivOfNatIsoOfIso (uFIsoUFflip F) _ _ _).invFun
+
+  · let cf' := (Cone.postcomposeEquivalence isoK).functor.obj cf
+
+    let hf' := biduleIsLimit Df Qf cf' (by
+    exact IsLimit.ofPreservesConeTerminal _ hcf)
+
+
+    apply (IsLimit.ofPreservesConeTerminal (Functor.Initial.conesEquiv _ _).symm.functor  hf')
+
+  · exact compat
+
 
 instance [HasLimitsOfSize.{w, w} A] [HasLimitsOfSize.{0, 0} A] : (KPresheaf.isKSheaf A X).IsClosedUnderFiniteLimits where
   isClosedUnderLimitsOfShape J _ _ :=
@@ -154,40 +191,73 @@ instance [HasLimitsOfSize.{w, w} A] [HasLimitsOfSize.{0, 0} A] : (KPresheaf.isKS
                 apply (Q j).from
             }
 
-            let cf : Cone Df.conePoints := by
-              exact Pi.cone Df.conePoints
 
-            let hcf : IsLimit cf := productIsProduct' Df.conePoints
+            apply youpi Df D (fun k ↦ PEmpty.elim k.as) Q _ D.conePoints _ c
 
-            let iso := truc _ D Df Q c (by sorry) (fun k ↦ PEmpty.elim k.as) cf hcf
+            · --limite des préfaisceaux calculés ponctuellement
+              sorry
+            · refine Cone.ext ?_ ?_
+              · exact Iso.refl _
+              · intro j
+                exact PEmpty.elim j.1.as
+            · exact (Functor.empty A).emptyExt Df.conePoints
+            · exact Iso.refl _
 
-            simp [c] at iso
+          isPullback {K₁ _ _ _} sq := by
+            constructor
+            · apply Nonempty.intro
 
-            let c' := cf.extend iso.hom
+              let F := cospan (diag.flip.map <| (opHomOfLE sq.le₁₂)) (diag.flip.map <| (opHomOfLE sq.le₁₃))
 
-            let hc' : IsLimit c' := by
-              apply IsLimit.ofIsoLimit hcf (Cone.extendIso _ iso.symm )
+              let D : DiagramOfCones F :=
+              {
+                obj w := match w with
+                  |.one => by
+                    --ça c'est des calculs ponctuels de limites de préfaisceaux
+                    sorry
+                  |.left => sorry
+                  |.right => sorry
+                map := sorry
+              }
+
+              let Df : DiagramOfCones F.flip :=
+              {
+                obj j := by
+                  simp [F]
 
 
 
-            --unfold IsTerminal
+                  exact {
+                    pt := (diag.obj j).obj (op K₁)
+                    π.app x:= by
+                      simp
+                      sorry
+                  }
+                map := sorry
+              }
 
-            let truc: Df.conePoints ≅ Functor.empty A := Df.conePoints.uniqueFromEmpty
+              refine youpi D Df ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
+              · --toujours le truc des calculs de préfaisceaux
+                sorry
+              · intro k
+                dsimp [Df]
+                --exact ((h k).isPullback sq).isLimit'.some
+                -- ça sera bon quand la def de Df sera bonne
 
-
-            let truc2 : (Cone.postcomposeEquivalence truc).functor.obj c' ≅ (asEmptyCone (F.obj (op ⊥))) := by
-              refine Cone.ext ?_ ?_
-              exact Iso.refl _
-              intro j
-              exact PEmpty.elim j.as
-
-
-            let truc3 : IsLimit ((Cone.postcomposeEquivalence truc).functor.obj c') := IsLimit.ofPreservesConeTerminal _ hc'
-
-            exact IsLimit.ofIsoLimit truc3 truc2
-          isPullback sq := by
-
-            sorry
+                sorry
+              · exact diag.flip.obj (op K₁)
+              · --truc de la limite ponctuelle
+                sorry
+              · --pareil
+                sorry
+              · sorry
+              · --ça en théorie ça  passe bien
+                sorry
+              · --ça en théorie ça se passe bien
+                sorry
+            · constructor
+              rw [← F.map_comp, ← F.map_comp]
+              rfl
           nonempty_isColimit_coconeOfCompacts := sorry
         }
     }

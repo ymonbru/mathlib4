@@ -81,8 +81,7 @@ from a `DiagramOfCones`.
 @[to_dual (attr := simps, implicit_reducible)
 /-- Extract the functor `J ⥤ C` consisting of the cocone points and the maps between them,
 from a `DiagramOfCocones`.
--/,
-implicit_reducible]
+-/]
 def DiagramOfCones.conePoints (D : DiagramOfCones F) : J ⥤ C where
   obj j := (D.obj j).pt
   map f := (D.map f).hom
@@ -95,7 +94,7 @@ we can construct a cone over the diagram consisting of the cone points from `D`.
 @[to_dual (attr := simps, implicit_reducible)
 /-- Given a diagram `D` of colimit cocones over the `F.obj j`, and a cocone over `uncurry.obj F`,
 we can construct a cocone over the diagram consisting of the cocone points from `D`.
--/, implicit_reducible]
+-/]
 def coneOfConeUncurry {D : DiagramOfCones F} (Q : ∀ j, IsLimit (D.obj j))
     (c : Cone (uncurry.obj F)) : Cone D.conePoints where
   pt := c.pt
@@ -122,8 +121,7 @@ we can construct a cone over the diagram consisting of the cone points from `D`.
 @[to_dual (attr := simps, implicit_reducible)
 /-- Given a diagram `D` of colimit cocones under the `curry.obj G j`, and a cocone under `G`,
 we can construct a cocone under the diagram consisting of the cocone points from `D`.
--/,
-implicit_reducible]
+-/]
 def coneOfConeCurry {D : DiagramOfCones (curry.obj G)} (Q : ∀ j, IsLimit (D.obj j))
     (c : Cone G) : Cone D.conePoints where
   pt := c.pt
