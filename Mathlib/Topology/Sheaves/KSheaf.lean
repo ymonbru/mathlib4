@@ -77,7 +77,8 @@ instance : (KPresheaf.isKSheaf A X).IsClosedUnderIsomorphisms where
 
 variable {J : Type u1} [Category.{v1, u1} J] {K : Type u2} [Category.{v2, u2} K]
 variable {C : Type u3} [Category.{v3, u3} C]
-variable {F : J ⥤ K ⥤ C} (D : DiagramOfCones F) (Df : DiagramOfCones F.flip)
+variable {F : J ⥤ K ⥤ C} {Ff : K ⥤ J ⥤ C} (hF : Ff ≅ F.flip) (D : DiagramOfCones F)
+  (Df : DiagramOfCones Ff)
 
 variable (Q : ∀ j, IsLimit (D.obj j)) (c : Cone D.conePoints) (hc : IsLimit c)
 variable (Qf : ∀ k, IsLimit (Df.obj k)) (cf : Cone Df.conePoints) (hcf : IsLimit cf)
@@ -85,40 +86,6 @@ variable (Qf : ∀ k, IsLimit (Df.obj k)) (cf : Cone Df.conePoints) (hcf : IsLim
 instance : Functor.Final <| CategoryTheory.Prod.swap J K:= by
   infer_instance
 
--- dans Mathlib.CategoryTheory.Limits.FunctorCategory.Basic
-/-@[implicit_reducible, simps]
-def coneFunctorEval (c : Cone F) (k : K) : Cone (F.flip.obj k) where
-  pt := c.pt.obj k
-  π.app j := (c.π.app j).app k
-  π.naturality x y f := by
-    suffices c.π.app y = c.π.app x ≫ F.map f by
-      rw [this]
-      simp only [Functor.const_obj_obj, Functor.flip_obj_obj, Functor.const_obj_map,
-        Category.id_comp, Functor.flip_obj_map, NatTrans.comp_app]
-      --bizzare qu'il ne trouve pas comp_app tout seul
-    cat_disch
-
-#check CategoryTheory.Limits.evaluation_preservesLimit
-
-def coneFunctorEvalIsLimit (c : Cone F) (hc : IsLimit c) (k : K) : IsLimit (coneFunctorEval c k)
-  where
-  lift s := by
-    #check hc.lift
-
-    let s' : Cone F := {
-      pt := (Functor.const K).obj s.pt
-      π.app x := by
-        dsimp
-        exact {
-          app k := by
-            dsimp
-            #check dsimp% s.π.app x
-            sorry
-
-        }
-    }
-    simp
-    sorry-/
 
 @[implicit_reducible, simps]
 def bidule : Cone (Functor.uncurry.obj F) where
@@ -169,14 +136,18 @@ def uFIsoUFflip : Functor.uncurry.obj F ≅  CategoryTheory.Prod.swap _ _⋙ Fun
   :=
     eqToIso <| CategoryTheory.Functor.ext (by simp) (by simp)
 
-noncomputable def youpi (compat : (Cone.postcompose (uFIsoUFflip F).hom).obj
+def uFIsoUFflip' : Functor.uncurry.obj F ≅  CategoryTheory.Prod.swap _ _⋙ Functor.uncurry.obj Ff :=
+  uFIsoUFflip F ≪≫ ((CategoryTheory.Prod.swap J K).isoWhiskerLeft <| Functor.uncurry.mapIso
+    (id hF.symm))
+
+noncomputable def youpi (compat : (Cone.postcompose (uFIsoUFflip' hF).hom).obj
     (bidule D ((Cone.postcompose isoJ.hom).obj c)) ≅ Cone.whisker (CategoryTheory.Prod.swap J K)
       (bidule Df ((Cone.postcompose isoK.hom).obj cf))) :
     IsLimit c := by
   let c' := (Cone.postcomposeEquivalence isoJ).functor.obj c
   have iso : c ≅ (Cone.postcomposeEquivalence isoJ).inverse.obj c' := by
     refine Cone.ext (Iso.refl _) ?_
-    intro j
+    intro
     simp [c']
   suffices IsLimit c' by
     apply IsLimit.ofIsoLimit _ iso.symm
@@ -184,50 +155,77 @@ noncomputable def youpi (compat : (Cone.postcompose (uFIsoUFflip F).hom).obj
   suffices IsLimit (bidule D c') by
     apply IsLimit.ofIsoLimit _ (uncurryBiduleEqId _ Q _).symm
     apply coneOfConeUncurryIsLimit _ this
-  apply (IsLimit.equivOfNatIsoOfIso (uFIsoUFflip F) _ _ _).invFun
+  apply (IsLimit.equivOfNatIsoOfIso (uFIsoUFflip' hF) _ _ _).invFun
   · let cf' := (Cone.postcomposeEquivalence isoK).functor.obj cf
-    let hf' := biduleIsLimit Df Qf cf' (by
-    exact IsLimit.ofPreservesConeTerminal _ hcf)
+    let hf' := biduleIsLimit Df Qf cf' (by exact IsLimit.ofPreservesConeTerminal _ hcf)
     apply (IsLimit.ofPreservesConeTerminal (Functor.Initial.conesEquiv _ _).symm.functor  hf')
   · exact compat
 
-
-noncomputable def trucTerminal (F : J ⥤ C) (hT : ∀ j, IsTerminal <| F.obj j) (c : Cone F) (hc : IsLimit c) : IsTerminal c.pt := by
-  let D : DiagramOfCones <| ((Functor.const J).obj (Functor.empty C)).flip.flip :=
-    {
+noncomputable def trucTerminal (F : J ⥤ C) (hT : ∀ j, IsTerminal <| F.obj j) (c : Cone F)
+    (hc : IsLimit c) : IsTerminal c.pt := by
+  let D : DiagramOfCones <| ((Functor.const J).obj (Functor.empty C)).flip.flip := {
       obj j := asEmptyCone <| F.obj j
-      map {j j'} f:= {
-        hom := IsTerminal.from  (hT j') _
-      }
-    }
-  let Df : DiagramOfCones <| ((Functor.const J).obj (Functor.empty C)).flip :=
-    {
+      map {j j'} f := {
+        hom := IsTerminal.from  (hT j') _ } }
+  let Df : DiagramOfCones <| ((Functor.const J).obj (Functor.empty C)).flip := {
       obj k := PEmpty.elim k.as
-      map {k' k} f := PEmpty.elim k.as
-    }
-  apply youpi Df D (fun k ↦ PEmpty.elim k.as) hT
+      map {k' k} f := PEmpty.elim k.as }
+  refine youpi (Iso.refl _) Df D (fun k ↦ PEmpty.elim k.as) hT
     _ _ _ _ hc ?_ ?_ ?_
-  · apply eqToIso
-    apply CategoryTheory.Functor.ext
-    · intro k
-      exact PEmpty.elim k.as
-    · intro k
-      exact PEmpty.elim k.as
-  · apply eqToIso
-    apply CategoryTheory.Functor.ext
-    · intro _ _ _
-      apply IsTerminal.hom_ext
-      apply hT
-    · intro j
-      rfl
-  · apply Cone.ext (by aesop) (fun j => PEmpty.elim j.1.as)
+  · exact eqToIso <| CategoryTheory.Functor.ext (fun k => PEmpty.elim k.as)
+      (fun k => PEmpty.elim k.as)
+  · refine eqToIso <| CategoryTheory.Functor.ext (fun _ => by rfl) ?_
+    intro _ _ _
+    apply IsTerminal.hom_ext (hT _)
+  · exact Cone.ext (by aesop) (fun j => PEmpty.elim j.1.as)
 
-theorem trucPullback (FX FY FZ FP : J ⥤ C) (cX : Cone FX) (cY : Cone FY) (cZ : Cone FZ) (cP : Cone FP) (hX: IsLimit cX) (hY : IsLimit cY) (hZ : IsLimit cZ) (hP : IsLimit cP) (fJ : FX ⟶ FZ) (gJ : FY ⟶ FZ ) (fstJ : FP ⟶ FX) (sndJ : FP ⟶ FY) (hJ : ∀ j, IsPullback (fstJ.app j) (sndJ.app j) (fJ.app j) (gJ.app j)) (f : (Cone.postcompose fJ).obj cX ⟶ cZ ) (g : (Cone.postcompose gJ).obj cY ⟶ cZ) (fst: cP.pt ⟶ cX.pt) (snd : cP.pt ⟶ cY.pt) (hsq : CommSq fst snd f.hom g.hom) : IsPullback fst snd f.hom g.hom := by
+theorem trucPullback {FX FY FZ FP : J ⥤ C} (cX : Cone FX) (cY : Cone FY) (cZ : Cone FZ)
+    (cP : Cone FP) (hX : IsLimit cX) (hY : IsLimit cY) (hZ : IsLimit cZ) (hP : IsLimit cP)
+    (fJ : FX ⟶ FZ) (gJ : FY ⟶ FZ) (fstJ : FP ⟶ FX) (sndJ : FP ⟶ FY)
+    (hJ : ∀ j, IsPullback (fstJ.app j) (sndJ.app j) (fJ.app j) (gJ.app j))
+    (f : (Cone.postcompose fJ).obj cX ⟶ cZ ) (g : (Cone.postcompose gJ).obj cY ⟶ cZ)
+    (fst : cP.pt ⟶ cX.pt) (snd : cP.pt ⟶ cY.pt) (hsq : CommSq fst snd f.hom g.hom)
+    (h1 : ∀ j, fst ≫ cX.π.app j = cP.π.app j ≫ fstJ.app j)
+    (h2 : ∀ j, snd ≫ cY.π.app j = cP.π.app j ≫ sndJ.app j) : IsPullback fst snd f.hom g.hom := by
   refine ⟨hsq,Nonempty.intro ?_⟩
-
-
-  let D : DiagramOfCones <| cospan fJ gJ :=
-    {
+  let Ff  : J ⥤ WalkingCospan ⥤ C := {
+    obj j := cospan (fJ.app j) (gJ.app j)
+    map {a b} i := cospanHomMk (FZ.map i) (FX.map i) (FY.map i)
+    map_id a := by
+      ext x
+      match x with
+        | .one => cat_disch
+        | .left => cat_disch
+        | .right => cat_disch
+    map_comp i j := by
+      ext x
+      match x with
+        | .one => cat_disch
+        | .left => cat_disch
+        | .right => cat_disch }
+  let iso : Ff ≅ (cospan fJ gJ).flip := by
+    apply eqToIso
+    apply CategoryTheory.Functor.ext ?_ ?_
+    · intro j
+      dsimp [Ff]
+      apply CategoryTheory.Functor.ext ?_ ?_
+      · intro x
+        match x with
+          | .one => rfl
+          | .left => rfl
+          | .right => rfl
+      · intro _ _ f
+        match f with
+        | WalkingCospan.Hom.inl => cat_disch
+        | WalkingCospan.Hom.inr => cat_disch
+        | WalkingCospan.Hom.id x => cat_disch
+    intro _ _ f
+    ext x
+    match x with
+          | .one => cat_disch
+          | .left => cat_disch
+          | .right => cat_disch
+  let D : DiagramOfCones <| cospan fJ gJ := {
       obj j := match j with
         |.one => cZ
         |.left => cX
@@ -235,105 +233,74 @@ theorem trucPullback (FX FY FZ FP : J ⥤ C) (cX : Cone FX) (cY : Cone FY) (cZ :
       map i := match i with
         | WalkingCospan.Hom.inl => f
         | WalkingCospan.Hom.inr => g
-        | WalkingCospan.Hom.id x => {hom := 𝟙 _}
-      comp {a b c} i j:= match i, j with
-        | WalkingCospan.Hom.inl, WalkingCospan.Hom.id .one => by cat_disch
-        | WalkingCospan.Hom.inr, WalkingCospan.Hom.id .one => by cat_disch
-        | WalkingCospan.Hom.id .left, WalkingCospan.Hom.inl => by cat_disch
-        | WalkingCospan.Hom.id .right, WalkingCospan.Hom.inr => by cat_disch
-        | WalkingCospan.Hom.id .right, WalkingCospan.Hom.id .right => by cat_disch
-        | WalkingCospan.Hom.id .left, WalkingCospan.Hom.id .left => by cat_disch
-        | WalkingCospan.Hom.id .one, WalkingCospan.Hom.id .one => by cat_disch
-    }
-
+        | WalkingCospan.Hom.id x => {hom := 𝟙 _ }
+      comp {a b c} i j:= by cases i <;> cases j <;> cat_disch }
   let Q (j : WalkingCospan) : ( IsLimit (D.obj j)) := match j with
     | .one => hZ
     | .left => hX
     | .right => hY
-
-  let Df : DiagramOfCones <| (cospan fJ gJ).flip := {
+  let Df : DiagramOfCones <| Ff := {
     obj j := PullbackCone.mk (fstJ.app j) (sndJ.app j) (eq := (hJ j).w)
-
-    map := sorry
-  }
-
-
-
-  #check youpi D (c := PullbackCone.mk fst snd hsq.w) (K := J) _ Q
-
-
-
-  sorry
+    map f := {
+      hom := FP.map f
+      w j:= by
+          match j with
+            | .one => simp [Ff]
+            | .left => simp [Ff]
+            | .right => simp [Ff] } }
+  refine youpi iso D Df Q (fun j => (hJ j).isLimit'.some) _  _ (PullbackCone.mk fst snd hsq.w) cP
+    hP (cospanIsoMk (Iso.refl _) (Iso.refl _) (Iso.refl _)) (Iso.refl _) ?_
+  · refine Cone.ext (Iso.refl _) ?_
+    intro ⟨x, j⟩
+    rcases x with  x | x
+    · suffices fst ≫ cX.π.app j ≫ fJ.app j = cP.π.app j ≫ fstJ.app j ≫ fJ.app j by
+        simpa [D, Df, uFIsoUFflip', uFIsoUFflip, iso]
+      slice_lhs 1 2 => rw [h1 j]
+      apply Category.assoc
+    rcases x with  x | x
+    · simp [D, Df, uFIsoUFflip', uFIsoUFflip, iso, h1 j]
+    · simp [D, Df, uFIsoUFflip', uFIsoUFflip, iso, h2 j]
 
 
 instance [HasLimitsOfSize.{w, w} A] [HasLimitsOfSize.{0, 0} A] :
     (KPresheaf.isKSheaf A X).IsClosedUnderFiniteLimits where
-  isClosedUnderLimitsOfShape J _ _ :=
-    {
+  isClosedUnderLimitsOfShape J _ _ := {
       limitsOfShape_le := by
         intro F ⟨⟨diag,π,isLimit⟩ ,h⟩
         exact {
-          nonempty_isTerminal := by
-            apply Nonempty.intro
-            apply trucTerminal (hc :=
-              ((evaluation_preservesLimit diag (op ⊥) ).preserves isLimit).some)
-            intro j
-            exact (h j).nonempty_isTerminal.some
-          isPullback {K₁ _ _ _} sq := by
-            constructor
-            · apply Nonempty.intro
-
-              let F := cospan (diag.flip.map <| (opHomOfLE sq.le₁₂)) (diag.flip.map <| (opHomOfLE sq.le₁₃))
-
-              let D : DiagramOfCones F :=
-              {
-                obj w := match w with
-                  |.one => by
-                    --ça c'est des calculs ponctuels de limites de préfaisceaux
-                    sorry
-                  |.left => sorry
-                  |.right => sorry
-                map := sorry
-              }
-
-              let Df : DiagramOfCones F.flip :=
-              {
-                obj j := by
-                  simp [F]
-
-
-
-                  exact {
-                    pt := (diag.obj j).obj (op K₁)
-                    π.app x:= by
-                      simp
-                      sorry
-                  }
-                map := sorry
-              }
-
-              refine youpi D Df ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-              · --toujours le truc des calculs de préfaisceaux
-                sorry
-              · intro k
-                dsimp [Df]
-                --exact ((h k).isPullback sq).isLimit'.some
-                -- ça sera bon quand la def de Df sera bonne
-
-                sorry
-              · exact diag.flip.obj (op K₁)
-              · --truc de la limite ponctuelle
-                sorry
-              · --pareil
-                sorry
-              · sorry
-              · --ça en théorie ça  passe bien
-                sorry
-              · --ça en théorie ça se passe bien
-                sorry
+          nonempty_isTerminal := Nonempty.intro <|
+            trucTerminal _ (fun j => (h j).nonempty_isTerminal.some) _
+              (((evaluation_preservesLimit diag (op ⊥) ).preserves isLimit).some)
+          isPullback {K₁ K₂ K₃ K₄} sq := by
+            apply trucPullback
+              (hP := ((evaluation_preservesLimit diag (op K₄) ).preserves isLimit).some)
+              (hX := ((evaluation_preservesLimit diag (op K₂) ).preserves isLimit).some)
+              (hY := ((evaluation_preservesLimit diag (op K₃) ).preserves isLimit).some)
+              (hZ := ((evaluation_preservesLimit diag (op K₁) ).preserves isLimit).some)
+              (fJ := {
+                app j := (diag.obj j).map (opHomOfLE sq.le₁₂)
+                })
+              (gJ := {
+                app j := (diag.obj j).map (opHomOfLE sq.le₁₃)
+                })
+              (fstJ := {
+                app j := (diag.obj j).map (opHomOfLE sq.le₂₄)
+                })
+              (sndJ := {
+                app j := (diag.obj j).map (opHomOfLE sq.le₃₄)
+                })
+              ( hJ := fun j => (h j).isPullback sq)
+              (f := {
+                hom := F.map (opHomOfLE sq.le₁₂)})
+              (g := {
+                hom := F.map (opHomOfLE sq.le₁₃)})
             · constructor
               rw [← F.map_comp, ← F.map_comp]
               rfl
+            · intro
+              cat_disch
+            · intro
+              cat_disch
           nonempty_isColimit_coconeOfCompacts := sorry
         }
     }
